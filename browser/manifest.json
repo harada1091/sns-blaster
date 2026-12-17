@@ -1,0 +1,26 @@
+{
+  "manifest_version": 3,
+  "name": "SNS Blaster フィード",
+  "version": "0.6.0",
+  "description": "SNSと仕事用のページをひとつずつ開き、同じウィンドウのタブへ戻れます。",
+  "permissions": [
+    "storage"
+  ],
+  "action": {
+    "default_title": "SNS Blaster フィード",
+    "default_popup": "popup.html",
+    "default_icon": {
+      "16": "icons/blaster-16.png",
+      "32": "icons/blaster-32.png"
+    }
+  },
+  "content_security_policy": {
+    "extension_pages": "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'"
+  },
+  "icons": {
+    "16": "icons/blaster-16.png",
+    "32": "icons/blaster-32.png",
+    "48": "icons/blaster-48.png",
+    "128": "icons/blaster-128.png"
+  }
+}

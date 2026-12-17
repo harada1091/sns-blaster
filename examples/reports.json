@@ -1,0 +1,19 @@
+{
+  "format": "workposts-metrics-1",
+  "reports": [
+    {
+      "source": "native",
+      "type": "post",
+      "channel": "x",
+      "account": "@example",
+      "url": "https://x.com/example/status/123456789",
+      "start": "2026-01-01",
+      "end": "2026-01-02",
+      "metrics": {
+        "impressions": 10,
+        "likes": 2,
+        "comments": 0
+      }
+    }
+  ]
+}

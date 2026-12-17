@@ -1,0 +1,14 @@
+{
+  "name": "sns-blaster",
+  "version": "0.6.0-alpha.2",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "description": "Local SNS drafts and analytics for the AI agent of your choice",
+  "engines": { "node": ">=24" },
+  "scripts": {
+    "test": "node --test test/*.test.mjs",
+    "demo": "node capture.mjs examples/settings.json examples/source.json",
+    "mcp": "node mcp.mjs"
+  }
+}

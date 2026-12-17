@@ -1,0 +1,13 @@
+{
+  "format": "workposts-source-1",
+  "publicOK": true,
+  "input": {
+    "fact": "開発メモの一覧に更新日を追加した。",
+    "quote": "日付見るためだけに毎回開いてたんだよね。",
+    "source": "動作確認用の架空の会話",
+    "patterns": {
+      "x": "off",
+      "note": "off"
+    }
+  }
+}

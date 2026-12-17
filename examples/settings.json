@@ -1,0 +1,136 @@
+{
+  "format": "workposts-settings-1",
+  "settings": {
+    "themes": [
+      {
+        "id": "daily",
+        "name": "開発と仕事の日報",
+        "keywords": [
+          "開発",
+          "検証",
+          "実装",
+          "作業",
+          "改善",
+          "直した",
+          "求人",
+          "応募",
+          "画面",
+          "テスト",
+          "公開"
+        ],
+        "exclude": [],
+        "brief": "仕事の場面と判断を一つずつ。Facebookは現場の話、LinkedInは何を変えたか。途中なら途中と書く。",
+        "channels": [
+          "facebook",
+          "linkedin"
+        ],
+        "mode": "per",
+        "enabled": true,
+        "formats": {}
+      },
+      {
+        "id": "short",
+        "name": "仕事中の気づき",
+        "keywords": [
+          "AI",
+          "仕事",
+          "開発",
+          "使って",
+          "思った",
+          "気づいた",
+          "なんで",
+          "SNS",
+          "作ろう",
+          "作れない",
+          "めんどくさい"
+        ],
+        "exclude": [],
+        "brief": "話の途中でふと出た本人の一言だけを残す。毎回笑いや教訓を足さない。",
+        "channels": [
+          "x",
+          "threads"
+        ],
+        "mode": "per",
+        "enabled": true,
+        "formats": {
+          "x": "short",
+          "threads": "short"
+        }
+      },
+      {
+        "id": "made",
+        "name": "制作物",
+        "keywords": [
+          "画像",
+          "制作",
+          "画面",
+          "一枚",
+          "デザイン",
+          "UI",
+          "作品"
+        ],
+        "exclude": [],
+        "brief": "見せられる完成画面に短い一言を添える。本人が公開してよい画像だけ。",
+        "channels": [
+          "instagram"
+        ],
+        "mode": "per",
+        "enabled": true,
+        "formats": {}
+      },
+      {
+        "id": "article",
+        "name": "開発の経緯と知見",
+        "keywords": [
+          "経緯",
+          "知見",
+          "振り返り",
+          "記事",
+          "作った理由",
+          "OSS",
+          "公開した"
+        ],
+        "exclude": [],
+        "brief": "単体で読める話に限る。1行目に見出しを入れ、空行の後に具体的な経緯と試したことを本人の言葉で書く。",
+        "channels": [
+          "note"
+        ],
+        "mode": "per",
+        "enabled": true,
+        "formats": {
+          "note": "both"
+        }
+      },
+      {
+        "id": "video",
+        "name": "動画の紹介",
+        "keywords": [
+          "動画",
+          "ショート動画",
+          "YouTube",
+          "TikTok"
+        ],
+        "exclude": [],
+        "brief": "動画の内容と試したことだけ。YouTubeはタイトルと説明欄、TikTokは短い一言。動画は本人が選んで添付する。",
+        "channels": [
+          "youtube",
+          "tiktok"
+        ],
+        "mode": "per",
+        "enabled": true,
+        "formats": {}
+      }
+    ],
+    "accounts": {},
+    "xPlan": "free",
+    "notePlan": "standard",
+    "voice": "本人の言葉と事実を優先する。感想・数字・結論を作らない。",
+    "blocked": [
+      "応募者氏名",
+      "顧客名非公開",
+      "社外秘",
+      "口外禁止",
+      "公開禁止"
+    ]
+  }
+}
