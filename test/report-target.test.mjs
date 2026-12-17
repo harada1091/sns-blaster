@@ -111,3 +111,14 @@ test('ブラウザ比較は同日数でずれた集計・異なる条件を混�
  const first={...x,metrics:{impressions:100,saves:5}};const matched={...first,url:x.url+'1',metrics:{impressions:100,saves:1}};const moved={...matched,start:'2025-12-30',end:'2025-12-31',metrics:{impressions:250,saves:100}};const lifetime={...matched,periodKind:'lifetime',origin:'api',url:x.url+'3',metrics:{impressions:200,saves:100}};
  const ui=board([first,matched,moved,lifetime],posts);const block=ui.html().split('anBox anCompare')[1].split('</section>')[0];assert.match(block,/中央値 3%/);assert.doesNotMatch(block,/40%|50%/);
 });
+
+test('条件が同じ投稿が1件なら実測ゼロを表示し、中央値や比較順位は出さない',()=>{
+ const solo={...x,metrics:{impressions:100,saves:0,likes:0}};
+ const later={...solo,url:x.url+'8',start:'2026-01-02',end:'2026-01-03',metrics:{impressions:100,saves:50}};
+ const ui=board([solo,later],posts);ui.chooseOption(1);
+ const block=ui.html().split('anBox anCompare')[1].split('</section>')[0];
+ assert.match(block,/同じ条件で比較できる投稿が2件未満です/);
+ assert.match(block,/>0%<\/b>/);
+ assert.match(block,/ブックマーク数 0/);
+ assert.doesNotMatch(block,/中央値|data-save-order|50%/);
+});

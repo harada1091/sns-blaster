@@ -293,3 +293,17 @@ test('MCP: aliases separate named and anonymous posts, matching durations do not
  assert.deepEqual(group.observations.map(x=>x.metrics.likes.min),[0,80,7,3,9]);assert.equal(new Set(group.observations.map(x=>x.subject)).size,4);assert.equal(new Set(group.observations.map(x=>x.period)).size,2);
  assert.doesNotMatch(JSON.stringify(group),/@one|@two|https:|2026-/);
 });
+
+test('MCP stdio: 重複版は最後の実測で置換し、未取得と実測ゼロを区別、単独率に中央値を出さない',t=>{
+ const row=(i,metrics,extra={})=>({source:'native',type:'post',channel:'x',account:'@qa',url:'https://x.com/qa/status/'+i,start:'2026-02-01',end:'2026-02-07',periodKind:'period',origin:'csv',coverage:'reported',metrics,...extra});
+ const reports=[row(1,{impressions:100,saves:99}),row(1,{impressions:80,saves:0,likes:0}),row(2,{impressions:100,saves:null,likes:''}),row(3,{impressions:100,saves:''}),row(4,{impressions:0,views:100,saves:4}),row(5,{impressions:50,saves:10},{start:'2026-02-02',end:'2026-02-08'}),row(6,{impressions:200,saves:2},{account:''})];
+ const path=tempJSON(t,{format:'workposts-metrics-1',reports});
+ const [,reply]=exchange([...hello(),call(2,'report_summary',{})],['--reports',path]);
+ const [g]=reply.result.structuredContent.groups;
+ assert.equal(g.snapshots,6);
+ assert.equal(g.saveComparisons,undefined);
+ assert.deepEqual(g.saveComparisonInsufficient.map(({posts,exposure,saves,saveRatePct,likes})=>[posts,exposure,saves,saveRatePct,likes]),[[1,80,0,0,0],[1,50,10,20,undefined],[1,200,2,1,undefined]]);
+ assert.doesNotMatch(JSON.stringify(g.saveComparisonInsufficient),/median|https:|@qa|2026-/);
+ assert.equal(g.observations[0].metrics.saves.count,2);
+ assert.equal(g.observations[0].metrics.saves.min,0);
+});

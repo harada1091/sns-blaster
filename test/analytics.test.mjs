@@ -149,12 +149,14 @@ test('表示回数のゼロは閲覧数で代用しない。未取得と実測�
   assert.equal(result.basis,'impressions');
   assert.equal(result.currentRate,null);
   assert.deepEqual(result.group,[{row:rows[2],exposure:10,saves:0,rate:0,likes:null}]);
-  assert.equal(result.medianRate,0);
+  assert.equal(result.medianRate,null);
+  assert.equal(result.medianExposure,null);
   assert.equal(anSaveComparison(rows,rows[2]).currentRate,0);
   const views=anSaveComparison(rows,rows[1]);
   assert.equal(views.basis,'views');
   assert.equal(views.currentRate,100/3);
-  assert.equal(views.medianRate,100/3);
+  assert.equal(views.medianRate,null);
+  assert.equal(views.medianExposure,null);
   assert.equal(views.moreSaved,1);
   assert.equal(views.group.length,1);
   assert.equal(anSaveComparison(rows,rows[4]).basis,null);

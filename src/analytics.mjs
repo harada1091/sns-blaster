@@ -95,7 +95,7 @@ export function anSaveComparison(rows,current){
     }
     result.group.push({row,exposure,saves,rate,likes});
   }
-  if(result.group.length){
+  if(result.group.length>=2){
     const median=field=>{
       const values=result.group.map(entry=>entry[field]).sort((a,b)=>a-b);
       const mid=Math.floor(values.length/2);

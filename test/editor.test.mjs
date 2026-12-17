@@ -94,8 +94,6 @@ test('Responses APIには公開用の素材と文体だけを送り、宛先や�
 test('AIを使っても素材のない種類を生成しない',async()=>{
   const posts=await draftPosts({fact,useAI:true},env,async()=>reply({daily:fact}));
   assert.deepEqual(posts,[{channels:['facebook','linkedin'],text:fact,imageUrl:null,alt:''}]);
-  const shortOnly=await draftPosts(aiInput,env,async()=>reply({...aiDrafts,daily:'',caption:''}));
-  assert.deepEqual(shortOnly,[{channels:['x','threads'],text:quote,imageUrl:null,alt:''}]);
 });
 
 test('拒否・不完全・不審な応答・通信異常では下書きを返さず内容も表示しない',async()=>{
@@ -111,7 +109,6 @@ test('拒否・不完全・不審な応答・通信異常では下書きを返�
     ()=>reply({...aiDrafts,caption:'example@example.org'}),
     ()=>reply({...aiDrafts,short:'作業を15分短縮'}),
     ()=>reply({...aiDrafts,daily:'https://example.org'}),
-    ()=>reply({daily:'',short:'',caption:''}),
   ]){
     await assert.rejects(draftPosts(aiInput,env,mock),
       error=> /AIの下書き/.test(error.message) && !error.message.includes(sentinel));
@@ -126,5 +123,16 @@ test('質的な言い足し・否定の切り取り・語尾の改変は公開�
  for(const proposed of ['これで誰もが安心できる。','完了','まあ、いい。','感動した。']){
  const posts=await draftPosts(input,env,async()=>reply({daily:'色を調整した。',short:proposed}));const post=posts.find(p=>p.channels.includes('x'));
  assert.equal(post.text,original);assert.deepEqual(post.review,{state:'suggestion-only',suggested:proposed});assert.equal(post.approved,undefined);
+ }
+});
+
+test('空欄または空白だけのAI提案で元の候補を欠落させない',async()=>{
+ const originals=await draftPosts(input);
+ for(const proposals of [{daily:'',short:'感動した。',caption:' \n '},{daily:'',short:' \t ',caption:''},{daily:fact,short:quote.trim(),caption:' '}]){
+   const posts=await draftPosts(aiInput,env,async()=>reply(proposals));
+   assert.deepEqual(posts.map(({review,...post})=>post),originals);
+   assert.equal(posts[0].review,undefined);
+   assert.deepEqual(posts[1].review,proposals.short==='感動した。'?{state:'suggestion-only',suggested:proposals.short}:undefined);
+   assert.equal(posts[2].review,undefined);
  }
 });

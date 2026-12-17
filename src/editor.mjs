@@ -71,7 +71,7 @@ async function edit(material, fields, env, fetcher) {
       if (markers(text).some(marker => !known.has(marker))) throw new Error();
       assertShareable(text);
     }
-    if (fields.some(name => drafts[name].trim())) return drafts;
+    return drafts;
   } catch {
     // APIの応答本文、認証情報、送信内容をエラーやログに載せない。
   }
@@ -110,10 +110,11 @@ export async function draftPosts(input, env = {}, fetcher = fetch) {
   // A wording change can change the meaning even when every token occurs in the source.
   // Only the original field enters the draft. Other wording is a detached review suggestion.
   function add(key,channels,picture=null,altText='') {
-    if(!drafts[key]?.trim()) return;
     const original=raw[key];
+    if(!original?.trim()) return;
     const post={channels,text:original,imageUrl:picture,alt:altText};
-    if(useAI && drafts[key]!==original) post.review={state:'suggestion-only',suggested:drafts[key]};
+    const suggested=drafts[key];
+    if(useAI && suggested?.trim() && suggested.trim()!==original.trim()) post.review={state:'suggestion-only',suggested};
     posts.push(post);
   }
   add('daily',['facebook','linkedin']); add('short',['x','threads']); add('caption',['instagram'],imageUrl,alt);

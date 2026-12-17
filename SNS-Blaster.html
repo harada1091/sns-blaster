@@ -4440,7 +4440,7 @@ function anSaveComparison(rows,current){
     }
     result.group.push({row,exposure,saves,rate,likes});
   }
-  if(result.group.length){
+  if(result.group.length>=2){
     const median=field=>{
       const values=result.group.map(entry=>entry[field]).sort((a,b)=>a-b);
       const mid=Math.floor(values.length/2);
@@ -4680,7 +4680,7 @@ function anSummary(gsc,filtered){
  const options=anOption('anFocusChoice',gsc?'集計を選ぶ':'投稿を選ぶ',list.map((_,i)=>String(i)),String(selectedIndex),i=>{
   const t=list[+i];return anChannel(t.channel)+'　'+(t.account||'')+'　'+(gsc?rpTypes[t.type]+' '+t.property:anTitle(t).slice(0,60)+' · '+rpPeriod(t)+(t.periodKind==='lifetime'?' 累計':t.periodKind==='period'?' 期間':' 計測条件未確認'))
  });
- const chartList=(gsc?list:ranking.filter(o=>anComparable(o,r))).slice(0,8);if(selectedIndex>7&&!missing)chartList.push(r);
+ const chartList=(gsc?list:ranking.filter(o=>anComparable(o,r))).slice(0,8);if(!chartList.includes(r)&&!missing)chartList.push(r);
  const rankBody=anBars(chartList.map(t=>({title:gsc?anLabel(t):anTitle(t),icon:mark(t.channel),value:anValue(t.metrics,k),sub:(gsc?rpTypes[t.type]+'　':anLabel(t)+'　')+rpPeriod(t),chosen:r===t})),'data-choose-rank',v=>anDisplay(v,k));
  const right=anBody(gsc?'媒体・検索タイプ別':'投稿別の'+anMetric(k,rp.channel||undefined),'',
  '<div class="anPick">'+options+'</div><div class="anRanks">'+rankBody+'</div><p class="anNote">'+(gsc?'プロパティと検索タイプごとの最新値です。':'選択した投稿と同じ条件の記録を表示します。')+'</p>');
@@ -4716,7 +4716,7 @@ function anSavePanel(filtered,r){
  }).join('');
  const reason=r.metrics[cmp.basis]===0?name+'が0':saves+'が未取得';
  const missing=cmp.currentRate==null?'<p class="anNote" role="status">選択中の投稿は'+reason+'のため対象外です。</p>':'';
- const note='保存率は'+saves+'を'+name+'で割った割合です。'+(n>1?'対象期間・取得元・分母が同じ記録を比較しています。':'');
+ const note='保存率は'+saves+'を'+name+'で割った割合です。'+(n>1?'対象期間・取得元・分母が同じ記録を比較しています。':'同じ条件で比較できる投稿が2件未満です。');
  return {html:anBody(name+'と保存率',extra,summary+missing+labels+lines+'<p class="anNote">'+note+'</p>','anCompare'),rows:visible.map(e=>e.row)};
 }
 function anBreakdown(r,k){

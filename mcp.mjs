@@ -40,7 +40,7 @@ const suggest = {
 };
 const summary = {
   name:'report_summary', annotations,
-  description:'媒体・種別の記録件数と、名義・対象・対象期間が一致する組ごとの指標を返します。組の識別子は今回の応答でのみ有効です。同じ媒体・名義・開始日と終了日・集計方式・取得元・分母がそろう2投稿以上の組には、表示回数または閲覧数と保存率（%）の中央値を添えます。いいねも取得できた投稿では、保存数がいいね数を上回った件数も示します。名義は伏せ、組同士は合算しません。',
+  description:'媒体・種別の記録件数と、名義・対象・対象期間が一致する組ごとの指標を返します。組の識別子は今回の応答でのみ有効です。同じ媒体・名義・開始日と終了日・集計方式・取得元・分母がそろう2投稿以上の組には、表示回数または閲覧数と保存率（%）の中央値を添えます。いいねも取得できた投稿では、保存数がいいね数を上回った件数も示します。比較対象がない投稿の保存率と実測値はsaveComparisonInsufficientに分けます。名義は伏せ、組同士は合算しません。',
   inputSchema:fields({})
 };
 const themes = {
@@ -125,18 +125,26 @@ function inbox(path) {
 function addSaveComparisons(groups, rows, subjectOf, periodOf) {
   const buckets = new Map();
   for (const r of rows.filter(row=>row.source==='native')) {
-    if (!r.account || !['period','lifetime'].includes(r.periodKind) || !['csv','api','manual'].includes(r.origin) || !['reported','complete'].includes(r.coverage)) continue;
     const basis = r.metrics.impressions != null ? 'impressions' : 'views';
     if (!(r.metrics[basis]>0) || r.metrics.saves==null) continue;
-    const key = JSON.stringify([r.channel,r.type,r.account,basis,r.start,r.end,r.periodKind,r.origin,r.coverage]);
+    const key = JSON.stringify([r.channel,r.type,subjectOf(r),periodOf(r),basis]);
     if (!buckets.has(key)) buckets.set(key,[]);
     buckets.get(key).push(r);
   }
   const limit = 20;
   for (const posts of [...buckets.values()].sort((a,b)=>b.length-a.length)) {
-    if (posts.length<2) break;
     const first = posts[0];
     const group = groups.get([first.source,first.channel,first.type].join('/'));
+    if(posts.length===1){
+      const singles=group.saveComparisonInsufficient ??= [];
+      if(singles.length>=limit) {
+        group.omittedSaveComparisonInsufficient=(group.omittedSaveComparisonInsufficient??0)+1;
+        continue;
+      }
+      const {basis,windowDays,group:[entry]}=anSaveComparison([],first);
+      singles.push({subject:subjectOf(first),period:periodOf(first),periodKind:first.periodKind??'unknown',origin:first.origin??'unknown',coverage:first.coverage??'unknown',basis,windowDays,posts:1,exposure:entry.exposure,saves:entry.saves,saveRatePct:entry.rate,...(entry.likes===null?{}:{likes:entry.likes})});
+      continue;
+    }
     const comparisons = group.saveComparisons ??= [];
     if (comparisons.length>=limit) {
       group.omittedSaveComparisons = (group.omittedSaveComparisons ?? 0)+1;
