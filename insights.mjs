@@ -198,7 +198,7 @@ export async function collectInsights(input,{env=process.env,fetcher=fetch,now=n
       const read=await sessions.get(channel);
       const metrics=await read(post,key);
       check(Object.keys(metrics).length,'取得できる累計値がありません。');
-      reports.push({source:'native',channel,account,url,type:'post',start:dayJST(time),end,metrics});
+      reports.push({source:'native',channel,account,url,type:'post',periodKind:'lifetime',origin:'api',coverage:'reported',start:dayJST(time),end,metrics});
       seen.add(channel+'/'+key);
     } catch(error) {
       const tag=typeof channel==='string' && Object.hasOwn(platforms,channel)?' '+channel:'';

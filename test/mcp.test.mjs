@@ -93,7 +93,7 @@ test('MCP stdio: missing consent, settings overrides, private input and path arg
 });
 
 test('MCP stdio: summaries exclude identity and preserve zero, distinct sources and overlapping snapshots',t=>{
-  const post = {source:'native',type:'post',channel:'x',account:'@private-example',
+  const post = {source:'native',type:'post',periodKind:'period',origin:'csv',coverage:'reported',channel:'x',account:'@private-example',
     url:'https://x.com/private-example/status/123',start:'2026-01-01',end:'2026-01-05',metrics:{likes:1}};
   const web = {source:'gsc',type:'web',channel:'x',account:post.account,property:'csv:private-example',
     start:post.start,end:post.end,metrics:{clicks:1,impressions:100},
@@ -117,7 +117,7 @@ test('MCP stdio: summaries exclude identity and preserve zero, distinct sources 
 
 test('MCP stdio: save rates use comparable latest posts without disclosing identities',t=>{
   const post = (id,metrics,extra={}) => ({
-    source:'native',type:'post',channel:'x',account:'@private-example',
+    source:'native',type:'post',periodKind:'period',origin:'csv',coverage:'reported',channel:'x',account:'@private-example',
     url:'https://x.com/private-example/status/'+id,start:'2026-01-01',end:'2026-01-07',
     metrics,...extra
   });
@@ -141,15 +141,15 @@ test('MCP stdio: save rates use comparable latest posts without disclosing ident
   const [x,ig] = summary.result.structuredContent.groups;
   assert.equal(x.snapshots,13);
   assert.deepEqual(x.saveComparisons,[
-    {subject:'S1',basis:'impressions',windowDays:7,posts:3,medianExposure:100,medianSaveRatePct:1,validLikes:2,moreSaved:1},
-    {subject:'S1',basis:'views',windowDays:7,posts:2,medianExposure:150,medianSaveRatePct:5}
+    {subject:'S1',period:'P2',periodKind:'period',origin:'csv',coverage:'reported',basis:'impressions',windowDays:7,posts:3,medianExposure:100,medianSaveRatePct:1,validLikes:1,moreSaved:0},
+    {subject:'S1',period:'P2',periodKind:'period',origin:'csv',coverage:'reported',basis:'views',windowDays:7,posts:2,medianExposure:150,medianSaveRatePct:5}
   ]);
   assert.equal(ig.saveComparisons,undefined);
 });
 
 test('MCP stdio: save comparisons are bounded per channel and prefer the largest samples',t=>{
   const reports = Array.from({length:45},(_,i)=>({
-    source:'native',type:'post',channel:'x',account:'@private-'+Math.min(21,Math.floor(i/2)),
+    source:'native',type:'post',periodKind:'period',origin:'csv',coverage:'reported',channel:'x',account:'@private-'+Math.min(21,Math.floor(i/2)),
     url:'https://x.com/example/status/'+i,start:'2026-01-01',end:'2026-01-01',
     metrics:{impressions:100,saves:1,likes:1}
   }));
@@ -286,7 +286,7 @@ test('MCP stdio: replacing an inbox cannot redirect a running server',
   });
 
 test('MCP: aliases separate named and anonymous posts, matching durations do not collapse distinct calendar windows',t=>{
- const row=(i,who,start,end,likes)=>({source:'native',type:'post',channel:'x',account:who,url:'https://x.com/demo/status/'+i,start,end,metrics:{likes}});
+ const row=(i,who,start,end,likes)=>({source:'native',type:'post',periodKind:'period',origin:'csv',coverage:'reported',channel:'x',account:who,url:'https://x.com/demo/status/'+i,start,end,metrics:{likes}});
  const d='2026-12-01',e='2026-12-02',h='2026-12-03';const reports=[row(1,'@one',d,e,0),row(2,'@two',d,e,80),row(3,'@one',e,h,7),row(4,'',d,e,3),row(5,'',d,e,9)];
  const path=tempJSON(t,{format:'workposts-metrics-1',reports});const [,r]=exchange([...hello(),call(2,'report_summary',{})],['--reports',path]);
  const group=r.result.structuredContent.groups[0];assert.equal(group.metrics,undefined);assert.equal(group.observations.length,5);

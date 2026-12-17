@@ -2996,7 +2996,8 @@ function draftFrom(g,d,ctx={}){
 }
 function renderProposal(drafts,held=[],id='',ctx={}){
  if(!drafts.length){show('候補なし','<div class="help">'+esc(held.join(' '))+'</div><button id="rules">発信テーマを確認</button>');$('rules').onclick=themePanel;return}
- const blocks=drafts.map((d,i)=>'<div class="proposal"><label class="check"><input type="checkbox" name="take" value="'+i+'" '+(ctx.tentative?'':'checked')+'>'+name(d.channel)+'<small>'+esc([d.account,d.themeName].filter(Boolean).join('　'))+'</small></label>'+wrReason(d)+'<div class="sub">'+esc(d.source)+'</div><div class="words">'+esc(d.text)+(d.imageUrl?'<br>'+esc(d.imageUrl):'')+'</div></div>');
+ const reviewNote=d=>d.review?.state==='suggestion-only'&&typeof d.review.suggested==='string'&&d.review.suggested.length<=10000?'<details class="reviewSuggestion"><summary>AIの言い換えを見比べる（未適用）</summary><p>保存する原文</p><pre style="white-space:pre-wrap">'+esc(d.text)+'</pre><p>AIの提案</p><pre style="white-space:pre-wrap">'+esc(d.review.suggested)+'</pre></details>':'';
+ const blocks=drafts.map((d,i)=>'<div class="proposal"><label class="check"><input type="checkbox" name="take" value="'+i+'" '+(ctx.tentative?'':'checked')+'>'+name(d.channel)+'<small>'+esc([d.account,d.themeName].filter(Boolean).join('　'))+'</small></label>'+wrReason(d)+'<div class="sub">'+esc(d.source)+'</div><div class="words">'+esc(d.text)+(d.imageUrl?'<br>'+esc(d.imageUrl):'')+'</div>'+reviewNote(d)+'</div>');
  show('発信候補を選ぶ',(ctx.tentative?'<p class="help">キーワードに一致しなかったため、仮の候補を表示しています。</p>':'')+blocks.join('')+(held.length?'<p class="sub">'+esc(held.join(' '))+'</p>':'')+'<div class="actions"><button class="primary" id="take">選んだ原稿を下書きに</button>'+(id?'<button id="skip">すべて見送る</button>':'')+'</div>');
  async function resolve(){
   if(id){await workApi('resolve',{id});received=received.filter(x=>x.id!==id);showControls()}
@@ -3590,6 +3591,11 @@ function wpRNormalize(r){
     :source==='native'&&type==='post','媒体とレポートの種類を確認してください。');
   const row={source,channel,type,account:wpRText(r.account,1024,true),
     start:wpRDate(r.start),end:wpRDate(r.end),metrics:wpRMetrics(r.metrics,gsc)};
+  if(!gsc){
+    for(const [key,allowed] of Object.entries({periodKind:['period','lifetime','unknown'],origin:['api','csv','manual','unknown'],coverage:['reported','complete','partial','unknown']})){
+      if(Object.hasOwn(r,key)){wpRCheck(allowed.includes(r[key]),'計測の条件を確認してください。');row[key]=r[key];}
+    }
+  }
   wpRCheck(row.start<=row.end,'終了日を開始日以降にしてください。');
   if(gsc){
     row.property=wpRText(r.property,1024);
@@ -3618,7 +3624,7 @@ function wpMergeReports(oldRows,incomingEnvelope){
   for(const data of [oldRows,incomingEnvelope.reports])for(const raw of data){
     const r=wpRNormalize(raw);
     const scope=r.source==='gsc'&&!r.property.startsWith('csv:')?[r.property]:[r.account,r.property||r.url];
-    merged.set(JSON.stringify([r.source,r.channel,r.type,r.start,r.end,...scope]),r);
+    merged.set(JSON.stringify([r.source,r.channel,r.type,r.start,r.end,r.periodKind??null,r.origin??null,r.coverage??null,...scope]),r);
   }
   wpRCheck(merged.size<=10000,'レポートの保存件数を超えています。');
   return [...merged.values()];
@@ -3766,7 +3772,7 @@ function wpReportCsv(text, options = {}) {
       for (const k of fields) if (!['url','start','end'].includes(k) && data[k] !== '')
         metrics[k] = number(data[k], k === 'watchMinutes');
       if (!Object.keys(metrics).length) error('実測した指標が1つ以上必要です。');
-      reports.push({source, channel, account, url, start, end, type:'post', metrics});
+      reports.push({source, channel, account, url, start, end, type:'post', periodKind:'period',origin:'csv',coverage:'reported', metrics});
     }
   }
   if (chart) {
@@ -4339,7 +4345,7 @@ function rpExportCsv(rows){
 // Measurements refer to one specific post or search property, never to an inferred cross-network audience.
 function anKey(r){
   const account=r.source==='gsc'&&r.property?.startsWith('sc-creator-profile:')?'':r.account;
-  return JSON.stringify([r.source,r.channel,account,r.type,r.property||r.url]);
+  return JSON.stringify([r.source,r.channel,account,r.type,r.property||r.url,r.periodKind??null,r.origin??null,r.coverage??null]);
 }
 function anLatest(rows){
   const out=new Map();
@@ -4399,25 +4405,30 @@ function anMax(values){
 
 
 // Compare rates for individual posts. Exposure and saves must come from one snapshot.
+function anBasis(m){return m?.impressions!=null?"impressions":m?.views!=null?"views":null;}
+function anSnapshotKey(r){return JSON.stringify([anKey(r),r.start,r.end]);}
+function anComparable(row,focus){
+  if(!row||!focus||row.source!=="native"||row.type!=="post"||focus.source!==row.source||focus.type!==row.type||row.channel!==focus.channel||row.account!==focus.account||
+     row.start!==focus.start||row.end!==focus.end||anBasis(row.metrics)!==anBasis(focus.metrics)||row.periodKind!==focus.periodKind||row.origin!==focus.origin||row.coverage!==focus.coverage)return false;
+  const identified=focus.account?.trim() && ["period","lifetime"].includes(focus.periodKind) && ["csv","api","manual"].includes(focus.origin) && ["reported","complete"].includes(focus.coverage);
+  return Boolean(identified)||anKey(row)===anKey(focus);
+}
 function anSaveComparison(rows,current){
   const result={basis:null,currentRate:null,group:[],medianExposure:null,medianRate:null,
     validLikes:0,moreSaved:0,windowDays:null};
   const native=r=>r?.source==='native'&&r.type==='post';
   if(!native(current))return result;
-  const latest=anLatest(rows.filter(native));
-  const key=anKey(current),focus=latest.find(row=>anKey(row)===key)??current;
-  const days=row=>1+(Date.parse(row.end)-Date.parse(row.start))/86400000;
-  const basisOf=m=>m?.impressions!=null?'impressions':m?.views!=null?'views':null;
+  const focus=current;
+  const validDate=v=>typeof v==="string" && /^\d{4}-\d{2}-\d{2}$/.test(v) && Number.isFinite(Date.parse(v)) && new Date(v).toISOString().slice(0,10)===v;
+  if(!validDate(focus.start)||!validDate(focus.end)||focus.end<focus.start)return result;
   const count=v=>Number.isSafeInteger(v)&&v>=0;
-  const basis=result.basis=basisOf(focus.metrics);
-  const windowDays=days(focus);
-  if(!Number.isSafeInteger(windowDays)||windowDays<1)return result;
-  result.windowDays=windowDays;
+  const basis=result.basis=anBasis(focus.metrics);
+  result.windowDays=1+(Date.parse(focus.end)-Date.parse(focus.start))/86400000;
   if(!basis)return result;
-  const account=focus.account?.trim();
-  for(const row of latest){
-    if(row.channel!==focus.channel||row.account!==focus.account||(!account&&anKey(row)!==key))continue;
-    if(days(row)!==windowDays||basisOf(row.metrics)!==basis)continue;
+  // Never substitute a newer snapshot for the one the user selected.
+  const scoped=new Map(rows.filter(r=>anComparable(r,focus)).map(r=>[anKey(r),r]));
+  scoped.set(anKey(focus),focus);
+  for(const row of scoped.values()){
     const exposure=row.metrics[basis],saves=row.metrics.saves;
     if(!count(exposure)||exposure===0||!count(saves))continue;
     const rate=saves*100/exposure;
@@ -4637,14 +4648,14 @@ function anOverview(view){
 }
 function anSummary(gsc,filtered){
  if(!filtered.length)return '';
- const latest=anLatest(filtered);
- const r=latest.find(o=>anKey(o)===rp.focus)||latest[0];
+ const latest=gsc?anLatest(filtered):[...new Map(filtered.map(row=>[anSnapshotKey(row),row])).values()];
+ const r=latest.find(o=>anSnapshotKey(o)===rp.focus)||latest[0];
  const keys=gsc?['clicks','impressions','ctr',...(r.type==='web'&&r.metrics.position!=null?['position']:[])]:Object.keys(wpRNative).filter(k=>latest.some(o=>o.metrics[k]!=null));
  if(!keys.includes(rp.metric))rp.metric=keys.find(k=>anValue(r.metrics,k)!=null)??keys[0];
- const k=rp.metric,ranking=anRank(filtered,k);
+ const k=rp.metric,ranking=gsc?anRank(filtered,k):latest.filter(row=>anValue(row.metrics,k)!=null).sort((a,b)=>anValue(b.metrics,k)-anValue(a.metrics,k));
  // Changing the comparison must never retarget the post or its entry form.
  const missing=!gsc&&anValue(r.metrics,k)==null;
- rp.focus=anKey(r);
+ rp.focus=anSnapshotKey(r);
  const available=keys.filter(key=>gsc||key===k||r.metrics[key]!=null);
  const display=available.slice(0,4);
  if(!display.includes(k)&&available.includes(k))display[display.length-1]=k;
@@ -4667,12 +4678,12 @@ function anSummary(gsc,filtered){
  const list=[...ranking,...latest.filter(t=>anValue(t.metrics,k)==null)];
  const selectedIndex=list.indexOf(r);
  const options=anOption('anFocusChoice',gsc?'集計を選ぶ':'投稿を選ぶ',list.map((_,i)=>String(i)),String(selectedIndex),i=>{
-  const t=list[+i];return anChannel(t.channel)+'　'+(t.account||'')+'　'+(gsc?rpTypes[t.type]+' '+t.property:anTitle(t).slice(0,60))
+  const t=list[+i];return anChannel(t.channel)+'　'+(t.account||'')+'　'+(gsc?rpTypes[t.type]+' '+t.property:anTitle(t).slice(0,60)+' · '+rpPeriod(t)+(t.periodKind==='lifetime'?' 累計':t.periodKind==='period'?' 期間':' 計測条件未確認'))
  });
- const chartList=(gsc?list:ranking).slice(0,8);if(selectedIndex>7&&!missing)chartList.push(r);
+ const chartList=(gsc?list:ranking.filter(o=>anComparable(o,r))).slice(0,8);if(selectedIndex>7&&!missing)chartList.push(r);
  const rankBody=anBars(chartList.map(t=>({title:gsc?anLabel(t):anTitle(t),icon:mark(t.channel),value:anValue(t.metrics,k),sub:(gsc?rpTypes[t.type]+'　':anLabel(t)+'　')+rpPeriod(t),chosen:r===t})),'data-choose-rank',v=>anDisplay(v,k));
  const right=anBody(gsc?'媒体・検索タイプ別':'投稿別の'+anMetric(k,rp.channel||undefined),'',
- '<div class="anPick">'+options+'</div><div class="anRanks">'+rankBody+'</div><p class="anNote">'+(gsc?'プロパティと検索タイプごとの最新値です。':'各投稿の最新値です。集計期間は投稿ごとに異なります。')+'</p>');
+ '<div class="anPick">'+options+'</div><div class="anRanks">'+rankBody+'</div><p class="anNote">'+(gsc?'プロパティと検索タイプごとの最新値です。':'選択した投稿と同じ条件の記録を表示します。')+'</p>');
  const comparison=gsc?{html:'',rows:[]}:anSavePanel(filtered,r);
  const breakdown=gsc?anBreakdown(r,k):'';
  return {html:details+'<div class="anKpis focusKpis">'+cards+'</div>'+comparison.html+'<div class="anGrid">'+left+right+'</div>'+breakdown,list,chartList,current:r,saveRows:comparison.rows};
@@ -4689,7 +4700,7 @@ function anSavePanel(filtered,r){
  if(selected&&!visible.includes(selected))visible.push(selected);
  const extra=n>1?anSwitch('data-save-order','比較の並び順',{exposure:name+'順',rate:'保存率順'},order):'';
  const likes=cmp.validLikes?'<span>'+saves+'がいいね数を上回った投稿 <b>'+cmp.moreSaved+' / '+cmp.validLikes+'件</b></span>':'';
- const scope=esc(anChannel(r.channel)+'　'+anLabel(r))+'　'+cmp.windowDays+'日間の集計・'+rpNum(n)+'投稿';
+ const scope=esc(anChannel(r.channel)+'　'+anLabel(r))+'　'+esc(rpPeriod(r))+'（'+cmp.windowDays+'日間）・'+rpNum(n)+'投稿';
  const summary='<div class="anSaveScope"><span>'+scope+'</span>'+likes+'</div>';
  const head=(title,median)=>'<span>'+title+(n>1?'<small>中央値 '+median+'</small>':'')+'</span>';
  const labels='<div class="anPair anPairHead"><span>'+(n>5?'上位5件'+(visible.length>5?'と選択中の投稿':''):'投稿')+'</span>'+
@@ -4705,7 +4716,7 @@ function anSavePanel(filtered,r){
  }).join('');
  const reason=r.metrics[cmp.basis]===0?name+'が0':saves+'が未取得';
  const missing=cmp.currentRate==null?'<p class="anNote" role="status">選択中の投稿は'+reason+'のため対象外です。</p>':'';
- const note='保存率は'+saves+'を'+name+'で割った割合です。'+(n>1?'各投稿の最新値を比較しています。':'');
+ const note='保存率は'+saves+'を'+name+'で割った割合です。'+(n>1?'対象期間・取得元・分母が同じ記録を比較しています。':'');
  return {html:anBody(name+'と保存率',extra,summary+missing+labels+lines+'<p class="anNote">'+note+'</p>','anCompare'),rows:visible.map(e=>e.row)};
 }
 function anBreakdown(r,k){
@@ -4755,11 +4766,11 @@ function drawReports(){
   if(key!=='period')rp.period='';
   rp.limit=8;rp.focus='';drawReports()
  });
- const choose=i=>{rp.focus=anKey(summary.list[i]);drawReports()};
+ const choose=i=>{rp.focus=anSnapshotKey(summary.list[i]);drawReports()};
  const change=k=>{rp.metric=k;drawReports()};
  anBind('data-save-order',v=>{rp.saveOrder=v;drawReports();view.querySelector('[data-save-order="'+v+'"]')?.focus({preventScroll:true})});
- anBind('data-save-row',i=>{rp.focus=anKey(summary.saveRows[i]);drawReports();view.querySelector('[data-save-row][aria-pressed=true]')?.focus({preventScroll:true})});
- anBind('data-choose-rank',i=>{rp.focus=anKey(summary.chartList[i]);drawReports()});anBind('data-metric',change);anBind('data-one',change);
+ anBind('data-save-row',i=>{rp.focus=anSnapshotKey(summary.saveRows[i]);drawReports();view.querySelector('[data-save-row][aria-pressed=true]')?.focus({preventScroll:true})});
+ anBind('data-choose-rank',i=>{rp.focus=anSnapshotKey(summary.chartList[i]);drawReports()});anBind('data-metric',change);anBind('data-one',change);
  anBind('data-break',v=>{rp.breakdown=v;drawReports()});
  $('anMetric').onchange=e=>change(e.target.value);
  $('anFocusChoice').onchange=e=>choose(e.target.value);
@@ -4863,7 +4874,7 @@ function rpManual(current){
    if(input.value!=='')metrics[k]=Number(input.value)
   }
   insist(Object.keys(metrics).length,'1つ以上の数値を入力してください。');
-  previewReports(rpPack([{source:'native',type:'post',channel,account,url,start,end,metrics}]))
+  previewReports(rpPack([{source:'native',type:'post',channel,account,url,start,end,periodKind:'period',origin:'manual',coverage:'reported',metrics}]))
  })
 }
 
@@ -4949,6 +4960,7 @@ async function importData(data){
   validate(data.posts);if(!await ask('現在の一覧をバックアップの'+data.posts.length+'件で置き換えます。必要なデータは保存済みですか？','置き換える'))return;
   items=data.posts
  }else if(data.format==='workposts-drafts-1'){
+  if(Array.isArray(data.drafts)&&data.drafts.some(d=>d?.review?.state==='suggestion-only'))return previewAgent(JSON.stringify(data));
   const g=uid(),a=[];
   insist(Array.isArray(data.drafts)&&data.drafts.length<=100);
   for(const d of data.drafts){

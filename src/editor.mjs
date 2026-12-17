@@ -107,8 +107,15 @@ export async function draftPosts(input, env = {}, fetcher = fetch) {
     ? await edit({fact, quote, style, hasImage: Boolean(imageUrl)}, Object.keys(raw), env, fetcher)
     : raw;
   const posts = [];
-  if (drafts.daily?.trim()) posts.push({channels:['facebook','linkedin'], text:drafts.daily, imageUrl:null, alt:''});
-  if (drafts.short?.trim()) posts.push({channels:['x','threads'], text:drafts.short, imageUrl:null, alt:''});
-  if (drafts.caption?.trim()) posts.push({channels:['instagram'], text:drafts.caption, imageUrl, alt});
+  // A wording change can change the meaning even when every token occurs in the source.
+  // Only the original field enters the draft. Other wording is a detached review suggestion.
+  function add(key,channels,picture=null,altText='') {
+    if(!drafts[key]?.trim()) return;
+    const original=raw[key];
+    const post={channels,text:original,imageUrl:picture,alt:altText};
+    if(useAI && drafts[key]!==original) post.review={state:'suggestion-only',suggested:drafts[key]};
+    posts.push(post);
+  }
+  add('daily',['facebook','linkedin']); add('short',['x','threads']); add('caption',['instagram'],imageUrl,alt);
   return posts;
 }

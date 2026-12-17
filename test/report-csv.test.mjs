@@ -47,11 +47,11 @@ test('媒体CSVは0と欠測を区別し、URLや桁区切りのカンマにも�
   const url=post+'?a=b,c';
   const csv='投稿URL,開始日,終了日,閲覧数,リーチ,表示回数,いいね,コメント,シェア,保存数,クリック数,リポスト,引用,総再生時間（分）,登録者数,フォロワー数\n"'+url+'",2026-01-25,2026-01-30,"2，345",,456,0,2,3,4,5,6,7,8.75,9,10';
   assert.deepEqual(wpReportCsv(csv,native).reports,[{
-    ...native,start:'2026-01-25',end:'2026-01-30',url,type:'post',
+    ...native,periodKind:'period',origin:'csv',coverage:'reported',start:'2026-01-25',end:'2026-01-30',url,type:'post',
     metrics:{views:2345,impressions:456,likes:0,comments:2,shares:3,saves:4,clicks:5,reposts:6,quotes:7,watchMinutes:8.75,subscribers:9,followers:10}
   }]);
   const english=wpReportCsv('Post URL,watchMinutes,likes\r\n'+post+',3.25,０',native);
-  assert.deepEqual(english.reports[0],{...native,type:'post',url:post,metrics:{watchMinutes:3.25,likes:0}});
+  assert.deepEqual(english.reports[0],{...native,periodKind:'period',origin:'csv',coverage:'reported',type:'post',url:post,metrics:{watchMinutes:3.25,likes:0}});
 });
 test('Xのブックマークは保存数に変換し、表示回数と閲覧数は区別する',()=>{
   const html=readFileSync(new URL('../SNS-Blaster.html',import.meta.url),'utf8');

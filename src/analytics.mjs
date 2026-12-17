@@ -1,7 +1,7 @@
 // Measurements refer to one specific post or search property, never to an inferred cross-network audience.
 export function anKey(r){
   const account=r.source==='gsc'&&r.property?.startsWith('sc-creator-profile:')?'':r.account;
-  return JSON.stringify([r.source,r.channel,account,r.type,r.property||r.url]);
+  return JSON.stringify([r.source,r.channel,account,r.type,r.property||r.url,r.periodKind??null,r.origin??null,r.coverage??null]);
 }
 export function anLatest(rows){
   const out=new Map();
@@ -60,25 +60,30 @@ export function anMax(values){
 }
 
 // Compare rates for individual posts. Exposure and saves must come from one snapshot.
+function anBasis(m){return m?.impressions!=null?"impressions":m?.views!=null?"views":null;}
+function anSnapshotKey(r){return JSON.stringify([anKey(r),r.start,r.end]);}
+function anComparable(row,focus){
+  if(!row||!focus||row.source!=="native"||row.type!=="post"||focus.source!==row.source||focus.type!==row.type||row.channel!==focus.channel||row.account!==focus.account||
+     row.start!==focus.start||row.end!==focus.end||anBasis(row.metrics)!==anBasis(focus.metrics)||row.periodKind!==focus.periodKind||row.origin!==focus.origin||row.coverage!==focus.coverage)return false;
+  const identified=focus.account?.trim() && ["period","lifetime"].includes(focus.periodKind) && ["csv","api","manual"].includes(focus.origin) && ["reported","complete"].includes(focus.coverage);
+  return Boolean(identified)||anKey(row)===anKey(focus);
+}
 export function anSaveComparison(rows,current){
   const result={basis:null,currentRate:null,group:[],medianExposure:null,medianRate:null,
     validLikes:0,moreSaved:0,windowDays:null};
   const native=r=>r?.source==='native'&&r.type==='post';
   if(!native(current))return result;
-  const latest=anLatest(rows.filter(native));
-  const key=anKey(current),focus=latest.find(row=>anKey(row)===key)??current;
-  const days=row=>1+(Date.parse(row.end)-Date.parse(row.start))/86400000;
-  const basisOf=m=>m?.impressions!=null?'impressions':m?.views!=null?'views':null;
+  const focus=current;
+  const validDate=v=>typeof v==="string" && /^\d{4}-\d{2}-\d{2}$/.test(v) && Number.isFinite(Date.parse(v)) && new Date(v).toISOString().slice(0,10)===v;
+  if(!validDate(focus.start)||!validDate(focus.end)||focus.end<focus.start)return result;
   const count=v=>Number.isSafeInteger(v)&&v>=0;
-  const basis=result.basis=basisOf(focus.metrics);
-  const windowDays=days(focus);
-  if(!Number.isSafeInteger(windowDays)||windowDays<1)return result;
-  result.windowDays=windowDays;
+  const basis=result.basis=anBasis(focus.metrics);
+  result.windowDays=1+(Date.parse(focus.end)-Date.parse(focus.start))/86400000;
   if(!basis)return result;
-  const account=focus.account?.trim();
-  for(const row of latest){
-    if(row.channel!==focus.channel||row.account!==focus.account||(!account&&anKey(row)!==key))continue;
-    if(days(row)!==windowDays||basisOf(row.metrics)!==basis)continue;
+  // Never substitute a newer snapshot for the one the user selected.
+  const scoped=new Map(rows.filter(r=>anComparable(r,focus)).map(r=>[anKey(r),r]));
+  scoped.set(anKey(focus),focus);
+  for(const row of scoped.values()){
     const exposure=row.metrics[basis],saves=row.metrics.saves;
     if(!count(exposure)||exposure===0||!count(saves))continue;
     const rate=saves*100/exposure;

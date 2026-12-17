@@ -31,6 +31,7 @@ const board=new Function('rows','items',[
  return {
   metric:value=>$('anMetric').onchange({target:{value}}),
   chooseRank:()=>rankButton.onclick(),
+  chooseOption:value=>$('anFocusChoice').onchange({target:{value:String(value)}}),
   compareFirst:()=>comparison.onclick(),
   orderByExposure:()=>sort.onclick(),
   entry(){ $('rpEntry').onclick();return target },
@@ -38,7 +39,7 @@ const board=new Function('rows','items',[
  }`
 ].join('\n'));
 
-const x={source:'native',type:'post',start:'2026-01-01',end:'2026-01-02',channel:'x',
+const x={source:'native',type:'post',periodKind:'period',origin:'csv',coverage:'reported',start:'2026-01-01',end:'2026-01-02',channel:'x',
  account:'@demo',url:'https://x.com/demo/status/123',metrics:{impressions:10,likes:2}};
 const ig={...x,channel:'instagram',account:'@other',url:'https://www.instagram.com/p/demo/',metrics:{views:0,likes:4}};
 const posts=[{...x,verified:true,text:'Xの投稿'},{...ig,verified:true,text:'Instagramの投稿'}];
@@ -52,11 +53,11 @@ test('指標を切り替えても詳細・投稿選択欄・反応の入力先�
  assert.match(ui.html(),/data-metric="views" aria-pressed="true"[^>]*><span[^>]*>閲覧数<\/span><strong>—<\/strong>/);
  assert.match(ui.html(),/「閲覧数」の記録はありません/);
  assert.match(ui.html(),/id="anFocusChoice"[^>]*>[^<]*<option[^>]*>[^<]*Instagram[^<]*<\/option><option value="1" selected>X　@demo/);
- assert.equal((ui.html().match(/data-choose-rank=/g)||[]).length,1);
+ assert.equal((ui.html().match(/data-choose-rank=/g)||[]).length,0); // Instagram is not a peer of this X post.
  ui.metric('impressions');
  assert.equal(ui.entry(),posts[0]);
  ui.metric('views');
- ui.chooseRank();
+ ui.chooseOption(0);
  assert.equal(ui.entry(),posts[1]);
  assert.match(ui.html(),/閲覧数<\/span><strong>0<\/strong>/);
  assert.doesNotMatch(ui.html(),/「閲覧数」の記録はありません/);
@@ -104,4 +105,9 @@ test('分母と未取得を明示し、閲覧数がある投稿の微小な保�
  assert.match(board([x,{...x,url:x.url+'1',metrics:{impressions:100,saves:0}}],posts).html(),/ブックマーク数が未取得のため対象外/);
  assert.doesNotMatch(ui.html(),/中央値|上回った投稿|data-save-order=/);
  assert.doesNotMatch(board([x,ig],posts).html(),/anBox anCompare/);
+});
+
+test('ブラウザ比較は同日数でずれた集計・異なる条件を混ぜず、同じ投稿の別期間を失わない',()=>{
+ const first={...x,metrics:{impressions:100,saves:5}};const matched={...first,url:x.url+'1',metrics:{impressions:100,saves:1}};const moved={...matched,start:'2025-12-30',end:'2025-12-31',metrics:{impressions:250,saves:100}};const lifetime={...matched,periodKind:'lifetime',origin:'api',url:x.url+'3',metrics:{impressions:200,saves:100}};
+ const ui=board([first,matched,moved,lifetime],posts);const block=ui.html().split('anBox anCompare')[1].split('</section>')[0];assert.match(block,/中央値 3%/);assert.doesNotMatch(block,/40%|50%/);
 });

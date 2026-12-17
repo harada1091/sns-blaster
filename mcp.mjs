@@ -7,7 +7,7 @@ import { once } from 'node:events';
 import { capture } from './capture.mjs';
 import { validateWorkSettings } from './src/routes.mjs';
 import { wpMergeReports } from './src/report.mjs';
-import { anLatest, anSaveComparison } from './src/analytics.mjs';
+import { anSaveComparison } from './src/analytics.mjs';
 
 const serverInfo = { name: 'sns-blaster', version: '0.6.0-alpha.2' };
 const current = '2026-07-28';
@@ -40,7 +40,7 @@ const suggest = {
 };
 const summary = {
   name:'report_summary', annotations,
-  description:'媒体・種別の記録件数と、名義・対象・対象期間が一致する組ごとの指標を返します。組の識別子は今回の応答でのみ有効です。投稿ごとの最新値で、同じ媒体・名義・集計日数・分母がそろう2投稿以上の組には、表示回数または閲覧数と保存率（%）の中央値を添えます。いいねも取得できた投稿では、保存数がいいね数を上回った件数も示します。名義は伏せ、組同士は合算しません。',
+  description:'媒体・種別の記録件数と、名義・対象・対象期間が一致する組ごとの指標を返します。組の識別子は今回の応答でのみ有効です。同じ媒体・名義・開始日と終了日・集計方式・取得元・分母がそろう2投稿以上の組には、表示回数または閲覧数と保存率（%）の中央値を添えます。いいねも取得できた投稿では、保存数がいいね数を上回った件数も示します。名義は伏せ、組同士は合算しません。',
   inputSchema:fields({})
 };
 const themes = {
@@ -122,13 +122,13 @@ function inbox(path) {
 }
 
 // Partition once before computing medians. Never serialize the grouping key or rows.
-function addSaveComparisons(groups, rows, subjectOf) {
+function addSaveComparisons(groups, rows, subjectOf, periodOf) {
   const buckets = new Map();
-  for (const r of anLatest(rows.filter(row=>row.source==='native'))) {
-    if (!r.account) continue;
+  for (const r of rows.filter(row=>row.source==='native')) {
+    if (!r.account || !['period','lifetime'].includes(r.periodKind) || !['csv','api','manual'].includes(r.origin) || !['reported','complete'].includes(r.coverage)) continue;
     const basis = r.metrics.impressions != null ? 'impressions' : 'views';
     if (!(r.metrics[basis]>0) || r.metrics.saves==null) continue;
-    const key = JSON.stringify([r.channel,r.type,r.account,basis,Date.parse(r.end)-Date.parse(r.start)]);
+    const key = JSON.stringify([r.channel,r.type,r.account,basis,r.start,r.end,r.periodKind,r.origin,r.coverage]);
     if (!buckets.has(key)) buckets.set(key,[]);
     buckets.get(key).push(r);
   }
@@ -143,7 +143,7 @@ function addSaveComparisons(groups, rows, subjectOf) {
       continue;
     }
     const {basis,windowDays,medianExposure,medianRate,validLikes,moreSaved} = anSaveComparison(posts,first);
-    comparisons.push({subject:subjectOf(first),basis,windowDays,posts:posts.length,medianExposure,medianSaveRatePct:medianRate,
+    comparisons.push({subject:subjectOf(first),period:periodOf(first),periodKind:first.periodKind,origin:first.origin,coverage:first.coverage,basis,windowDays,posts:posts.length,medianExposure,medianSaveRatePct:medianRate,
       ...(validLikes ? {validLikes,moreSaved} : {})});
   }
 }
@@ -156,13 +156,14 @@ function summarize(document) {
   const subjects = new Map(), periods = new Map(), per = new Map();
   const tag = (map,key,prefix) => { if (!map.has(key)) map.set(key,prefix+(map.size+1)); return map.get(key); };
   const subjectOf = r => tag(subjects,JSON.stringify([r.source,r.channel,r.account||null,r.property||null,
-    (!r.account && !r.property) ? r.url : null]),"S");
+    r.source==='native' && (!r.account || !['period','lifetime'].includes(r.periodKind) || !['csv','api','manual'].includes(r.origin) || !['reported','complete'].includes(r.coverage)) ? r.url : null]),"S");
+  const periodOf=r=>tag(periods,JSON.stringify([r.start,r.end,r.periodKind??null,r.origin??null,r.coverage??null]),"P");
   for (const row of rows) {
     const {source,channel,type,metrics,start,end} = row, key = [source,channel,type].join("/");
     if (!groups.has(key)) { groups.set(key,{source,channel,type,snapshots:0}); per.set(key,new Map()); }
-    const subject=subjectOf(row), period=tag(periods,JSON.stringify([start,end]),"P"), id=subject+"/"+period;
+    const subject=subjectOf(row), period=periodOf(row), id=subject+"/"+period;
     const group=groups.get(key), scopes=per.get(key); group.snapshots++;
-    if (!scopes.has(id)) scopes.set(id,{subject,period,windowDays:1+(Date.parse(end)-Date.parse(start))/86400000,snapshots:0,metrics:{}});
+    if (!scopes.has(id)) scopes.set(id,{subject,period,periodKind:row.periodKind??"unknown",origin:row.origin??"unknown",coverage:row.coverage??"unknown",windowDays:1+(Date.parse(end)-Date.parse(start))/86400000,snapshots:0,metrics:{}});
     const scope=scopes.get(id); scope.snapshots++;
     for (const [name,value] of Object.entries(metrics)) {
       const metric=scope.metrics[name]??={count:0,min:value,max:value}; metric.count++;
@@ -176,7 +177,7 @@ function summarize(document) {
     // Compatibility only for unambiguous data: never collapse multiple identities or periods.
     if(scopes.length===1) group.metrics=scopes[0].metrics;
   }
-  addSaveComparisons(groups,rows,subjectOf);
+  addSaveComparisons(groups,rows,subjectOf,periodOf);
   return {groups:[...groups.values()]};
 }
 

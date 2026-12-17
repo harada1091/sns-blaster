@@ -74,6 +74,11 @@ function wpRNormalize(r){
     :source==='native'&&type==='post','媒体とレポートの種類を確認してください。');
   const row={source,channel,type,account:wpRText(r.account,1024,true),
     start:wpRDate(r.start),end:wpRDate(r.end),metrics:wpRMetrics(r.metrics,gsc)};
+  if(!gsc){
+    for(const [key,allowed] of Object.entries({periodKind:['period','lifetime','unknown'],origin:['api','csv','manual','unknown'],coverage:['reported','complete','partial','unknown']})){
+      if(Object.hasOwn(r,key)){wpRCheck(allowed.includes(r[key]),'計測の条件を確認してください。');row[key]=r[key];}
+    }
+  }
   wpRCheck(row.start<=row.end,'終了日を開始日以降にしてください。');
   if(gsc){
     row.property=wpRText(r.property,1024);
@@ -102,7 +107,7 @@ export function wpMergeReports(oldRows,incomingEnvelope){
   for(const data of [oldRows,incomingEnvelope.reports])for(const raw of data){
     const r=wpRNormalize(raw);
     const scope=r.source==='gsc'&&!r.property.startsWith('csv:')?[r.property]:[r.account,r.property||r.url];
-    merged.set(JSON.stringify([r.source,r.channel,r.type,r.start,r.end,...scope]),r);
+    merged.set(JSON.stringify([r.source,r.channel,r.type,r.start,r.end,r.periodKind??null,r.origin??null,r.coverage??null,...scope]),r);
   }
   wpRCheck(merged.size<=10000,'レポートの保存件数を超えています。');
   return [...merged.values()];

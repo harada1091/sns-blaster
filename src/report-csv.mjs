@@ -118,7 +118,7 @@ export function wpReportCsv(text, options = {}) {
       for (const k of fields) if (!['url','start','end'].includes(k) && data[k] !== '')
         metrics[k] = number(data[k], k === 'watchMinutes');
       if (!Object.keys(metrics).length) error('実測した指標が1つ以上必要です。');
-      reports.push({source, channel, account, url, start, end, type:'post', metrics});
+      reports.push({source, channel, account, url, start, end, type:'post', periodKind:'period',origin:'csv',coverage:'reported', metrics});
     }
   }
   if (chart) {

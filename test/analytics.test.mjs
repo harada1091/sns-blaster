@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {anHistory,anKey,anLatest,anMax,anPostSeries,anRank,anValue} from '../src/analytics.mjs';
 import {wpMergeReports} from '../src/report.mjs';
 
-const native={source:'native',type:'post',channel:'x',account:'@one',url:'https://x.com/one/status/123',
+const native={source:'native',type:'post',periodKind:'period',origin:'csv',coverage:'reported',channel:'x',account:'@one',url:'https://x.com/one/status/123',
   start:'2026-12-01',end:'2026-12-10',metrics:{impressions:110,likes:3}};
 const search={source:'gsc',type:'web',channel:'x',account:'@one',property:'sc-creator-profile:x.com/one',
   start:'2026-12-01',end:'2026-12-04',metrics:{impressions:100,clicks:10,position:3.4}};
@@ -119,7 +119,7 @@ const savedPost=(id,metrics,extra={})=>({...native,url:'https://x.com/one/status
 test('保存率は投稿ごとに計算し、表示回数と保存率の中央値を別々に求める',()=>{
   const rows=merge(
     savedPost(1,{impressions:100,saves:2,likes:1}),
-    savedPost(2,{impressions:3000,saves:3,likes:3},{start:'2026-11-28',end:'2026-12-07'}),
+    savedPost(2,{impressions:3000,saves:3,likes:3},{start:native.start,end:native.end}),
     savedPost(3,{impressions:400,saves:0,likes:0}),
     savedPost(4,{impressions:200,saves:6,reactions:1})
   );
@@ -161,15 +161,16 @@ test('表示回数のゼロは閲覧数で代用しない。未取得と実測�
   assert.deepEqual(anSaveComparison(rows,rows[4]).group,[]);
 });
 
-test('最新の記録に保存数がないときは古い値を使わず比較可能な他の投稿を残す',()=>{
+test('選択した記録自体を使い、期間外の新しい記録に置き換えない',()=>{
   const old=savedPost(1,{impressions:100,saves:80});
   const focus=savedPost(1,{impressions:200},{start:'2026-12-02',end:'2026-12-11'});
   const other=savedPost(2,{impressions:90,saves:3});
   const shorter={...other,start:'2026-12-06',metrics:{impressions:70,saves:70}};
   const result=anSaveComparison(merge(focus,old,shorter,other),old);
-  assert.equal(result.currentRate,null);
-  assert.equal(result.medianExposure,90);
-  assert.deepEqual(result.group.map(p=>p.row),[other]);
+  assert.equal(result.currentRate,80);
+  assert.equal(result.medianExposure,95);
+  assert.deepEqual(result.group.map(p=>p.row),[old,other]);
+  assert.equal(anSaveComparison(merge(focus,old,shorter,other),focus).currentRate,null);
 });
 
 test('媒体、名義、集計日数、指標が一致する投稿だけを比較する。名義不明の投稿は単独で集計',()=>{
@@ -200,4 +201,9 @@ test('日付が同日の集計は1日間。無効な保存値や表示回数を�
       assert.deepEqual(result.group,[]);
     }
   }
+});
+
+test('原票で確かめた同一期間のみ。累計／対象期間／部分観測／旧データを分離する',()=>{
+ const base=savedPost(1,{impressions:200,saves:2});const mate=savedPost(2,{impressions:100,saves:5});const samples=[base,mate,{...base,start:'2026-12-02',end:'2026-12-11',metrics:{impressions:10,saves:9}},{...mate,periodKind:'lifetime',origin:'api'},{...mate,coverage:'partial'},{...mate,origin:'manual'},{...mate,periodKind:undefined,origin:undefined,coverage:undefined}];
+ const rows=merge(...samples.map(o=>Object.fromEntries(Object.entries(o).filter(([k,v])=>v!==undefined))));assert.equal(rows.length,7);const g=anSaveComparison(rows,base);assert.equal(g.currentRate,1);assert.equal(g.medianRate,3);assert.equal(g.group.length,2);assert.equal(anSaveComparison(rows,rows.at(-1)).group.length,1);assert.equal(anSaveComparison(rows,{...base,start:'2026-02-31'}).group.length,0);
 });

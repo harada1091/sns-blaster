@@ -88,7 +88,7 @@ test('Responses APIには公開用の素材と文体だけを送り、宛先や�
   assert.equal(request.text.format.schema.additionalProperties,false);
   assert.deepEqual(JSON.parse(request.input),{fact,quote,style,hasImage:true});
   assert.ok(!opts.body.includes(env.OPENAI_API_KEY));
-  assert.deepEqual(posts[2],{channels:['instagram'],text:aiDrafts.caption,imageUrl,alt});
+  assert.deepEqual(posts[2],{channels:['instagram'],text:quote,imageUrl,alt,review:{state:'suggestion-only',suggested:aiDrafts.caption}});
 });
 
 test('AIを使っても素材のない種類を生成しない',async()=>{
@@ -119,4 +119,12 @@ test('拒否・不完全・不審な応答・通信異常では下書きを返�
   await assert.rejects(
     draftPosts({...aiInput,fact:'120件'},env,()=>reply({...aiDrafts,daily:'20件'})),
     /AIの下書き/);
+});
+
+test('質的な言い足し・否定の切り取り・語尾の改変は公開候補に適用しない',async()=>{
+ const original='  まだ完了じゃない。\nまあ、いいかも。  ';const input={fact:'色を調整した。',quote:original,useAI:true};
+ for(const proposed of ['これで誰もが安心できる。','完了','まあ、いい。','感動した。']){
+ const posts=await draftPosts(input,env,async()=>reply({daily:'色を調整した。',short:proposed}));const post=posts.find(p=>p.channels.includes('x'));
+ assert.equal(post.text,original);assert.deepEqual(post.review,{state:'suggestion-only',suggested:proposed});assert.equal(post.approved,undefined);
+ }
 });
