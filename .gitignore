@@ -40,4 +40,5 @@ local/
 !/examples/source.json
 !/examples/settings.json
 !/examples/reports.json
+!/examples/save-rates.csv
 !/package.json

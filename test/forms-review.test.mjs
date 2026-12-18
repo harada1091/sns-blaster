@@ -94,3 +94,28 @@ test('発信テーマのエラーは入力欄を特定できる',()=>{
   assert.throws(()=>checkThemeFields({...t,...patch}),field);
  }
 });
+
+test('予約を書き出す前に全媒体の対象と宛先を表示し、照合IDが違う原稿を除外する',()=>{
+ const preview=new Function('items','connections',[
+  "let dialog;const settings={accounts:{facebook:'例<ページ>',threads:'@example'}},show=(_,h)=>dialog=h;",
+  "const $=()=>({}),attempt=f=>f,visible=()=>items.slice(0,1);",
+  part('const platforms={','const storage='),
+  part('function accountFor(','// One-time'),
+  part('function effective(','function postHint('),
+  part('const wpWhere=','function checkDraftPoll('),
+  part('function exportQueue()','async function importData('),
+  'exportQueue();return dialog'
+ ].join('\n'));
+ const first={channel:'facebook',account:'例<ページ>',state:'ready',expectedAccountId:'11',text:'1件目'};
+ const second={channel:'threads',account:'@example',state:'ready',expectedAccountId:'22',text:'2件目'};
+ const dialog=preview([first,second,{...first,expectedAccountId:'33'},{...second,state:'draft',text:'下書きのみ'}],{
+  facebook:{state:'verified',accountId:'11',label:first.account},
+  threads:{state:'verified',accountId:'22',label:second.account}
+ });
+ assert.match(dialog,/全媒体の予約/);
+ assert.match(dialog,/例&lt;ページ&gt;/);
+ assert.match(dialog,/@example/);
+ assert.doesNotMatch(dialog,/例<ページ>|下書きのみ/);
+ assert.deepEqual([...dialog.matchAll(/name="out" value="(\d+)" (checked|disabled)/g)].map(m=>m.slice(1)),
+  [['0','checked'],['1','checked'],['2','disabled']]);
+});

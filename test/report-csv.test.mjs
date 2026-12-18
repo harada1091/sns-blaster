@@ -78,3 +78,17 @@ test('異常な行・列・数値・期間・重複はファイル全体を拒�
     assert.throws(()=>wpReportCsv(csv,native));
   assert.throws(()=>wpReportCsv('url,likes\n'+post+',2',{...native,end:'2025-12-31'}));
 });
+
+test('同梱のX比較例は表示回数と保存率で首位が入れ替わり、保存率の中央値は2%になる',async()=>{
+  const {anSaveComparison}=await import('../src/analytics.mjs');
+  const {wpMergeReports}=await import('../src/report.mjs');
+  const csv=readFileSync(new URL('../examples/save-rates.csv',import.meta.url),'utf8');
+  const rows=wpMergeReports([],wpReportCsv(csv,{source:'native',channel:'x',account:'@example'}));
+  assert.equal(rows.length,2);
+  for(const row of rows){
+    const {basis,group,medianRate}=anSaveComparison(rows,row);
+    assert.equal(basis,'impressions');
+    assert.equal(medianRate,2);
+    assert.deepEqual(group.toSorted((a,b)=>b.exposure-a.exposure).map(e=>[e.exposure,e.rate]),[[1000,1],[500,3]]);
+  }
+});

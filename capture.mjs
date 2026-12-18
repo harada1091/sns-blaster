@@ -34,7 +34,7 @@ function permitted(source) {
     source.input!==null && typeof source.input==='object' && !Array.isArray(source.input);
 }
 export function capture(source,settings) {
-  requireInput(permitted(source),'公開許可済みの構造化した素材が必要です。');
+  requireInput(permitted(source),'素材の形式と、本人が投稿案への利用を許可しているかを確認してください。');
   const {drafts}=workRoute(source.input,settings);
   return {format,drafts:drafts.map(({channel,...rest})=>({channels:[channel],...rest}))};
 }

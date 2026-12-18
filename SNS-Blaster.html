@@ -2655,7 +2655,7 @@ function trayOptions(){
 }
 
 function openAgent(help=false){
- const request='この会話で私が候補化を許可した内容から、発信に向く一言を選んで。事実と本人の発言を分け、原文の口調を残す。顧客情報・個人情報・非公開情報・会話全文は含めない。発言や成果を作らない。許可が不明なら候補を作らず確認する。実際の投稿はしない。\n許可済みの場合は次の形式のJSONを1つだけ返す。該当しない欄は空文字にする。\n{"format":"workposts-source-1","publicOK":true,"input":{"fact":"作業の事実","quote":"本人の一言","source":"短い出典メモ"}}';
+ const request='この会話で私が投稿案に使ってよいと伝えた範囲から、発信に向く一言を選んで。事実と本人の発言を分け、原文の口調を残す。顧客情報・個人情報・非公開情報・会話全文は含めない。発言や成果を作らない。許可が不明なら候補を作らず確認する。実際の投稿はしない。\n許可済みの場合は次の形式のJSONを1つだけ返す。該当しない欄は空文字にする。\n{"format":"workposts-source-1","publicOK":true,"input":{"fact":"作業の事実","quote":"本人の一言","source":"短い出典メモ"}}';
  show('AIから取り込む','<p>会話から切り出した素材や下書きを、保存前に確認します。</p>'+
   '<div class="agentLine"><button id="takeFile">JSONを読み込む</button><button id="tg">発信テーマ</button></div>'+
   '<input type="file" id="agentFile" accept="application/json,.json" hidden>'+
@@ -2905,7 +2905,7 @@ async function importAccounts(data){
   records[a.channel]={accountId:a.state==='verified'?a.accountId:'',label:a.state==='verified'?a.label:'',state:a.state,checkedAt:data.checkedAt}
  }
  validateWorkSettings(next);
- if(!await ask('照合結果を置き換えます。投稿先とIDを確認してください。\n'+(lines.join('\n')||'照合済みの投稿先はありません。'),'置き換える'))return;
+ if(!await ask('照合結果を置き換えます。'+(lines.length?'下記の投稿先が各媒体の既定になり、宛先を指定していない下書きにも使われます。表示名とIDを確認してください。':'')+'\n'+(lines.join('\n')||'照合済みの投稿先はありません。'),'置き換える'))return;
  await updatePrefs(next);connections=records;insist(localJSON(checkKey,records),'照合結果を端末に保存できませんでした。');showControls();accountPanel()
 }
 // Local previews keep the work record and the author's own insight together.
@@ -3162,7 +3162,7 @@ function accountPanel(){
  '<div class="pickGrid">'+destinations.map(c=>'<button data-add="'+c+'">'+mark(c)+homeLinks[c][0]+'</button>').join('')+'</div>'+
  (rows.length?'<h3>登録した投稿先</h3>':'')+
  rows.map(({c,a},i)=>'<div class="profileRow"><button data-profile="'+i+'">'+mark(c)+esc(a.label)+(a.plan==='premium'?' · Premium':'')+'<span class="tag">'+(settings.accounts[c]===a.label?'既定':'変更')+'</span></button><small>'+(accountFor(c)?.label===a.label?'ID照合済み':'手動')+'</small></div>').join('')+
- '<details class="acctCheck"><summary>自動投稿の設定</summary><div class="help">PCで発行した照合結果だけを読み込みます。認証情報は入力しません。<div class="words">node --env-file=.env accounts.mjs --out accounts.json</div>媒体ごとに直近の照合先のみ書き出せます。<br><button id="loadAccounts">照合結果を読み込む</button></div></details>');
+ '<details class="acctCheck"><summary>自動投稿の設定</summary><div class="help">PCで作った照合結果を読み込みます。ここに認証情報は入力しません。<div class="words">node --env-file=.env accounts.mjs --out accounts.json</div>自動送信用に書き出せるのは、媒体ごとに最後に照合した投稿先の原稿だけです。照合だけでは送信されません。<br><button id="loadAccounts">照合結果を読み込む</button></div></details>');
  $('detail').querySelectorAll('[data-add]').forEach(b=>b.onclick=()=>profileEditor(b.dataset.add));
  $('detail').querySelectorAll('[data-profile]').forEach(b=>b.onclick=()=>{const {c,i}=rows[+b.dataset.profile];profileEditor(c,i)});
  $('loadAccounts').onclick=()=>$('infile').click()
@@ -3176,7 +3176,7 @@ function profileEditor(c,i=-1){
  '<label class="field">'+(c==='youtube'?'チャンネル名':'表示名・@ID')+'<input autocomplete="off" type="text" id="plabel" maxlength="100" value="'+esc(a?.label||'')+'" placeholder="公開している名前"></label>'+
  (['note','x'].includes(c)?'<label class="field">利用プラン<select id="plan"><option value="'+(c==='x'?'free':'standard')+'">通常</option><option value="premium">Premium</option></select></label>':'')+
  (list.length>0?'<label class="check"><input type="checkbox" id="primary" '+(!list.length||a?.label===settings.accounts[c]?'checked':'')+'>既定の投稿先にする</label>':'')+
- '<div class="sub">パスワードは各サービスで入力します。ここには表示名を保存します。</div>'+
+ '<div class="sub">ここには投稿先の表示名を保存します。ログインや送信の承認は別の手順です。</div>'+
  '<div class="actions"><button id="keepUser" class="primary">'+(a?'保存':'登録')+'</button><button id="returnUser">戻る</button>'+(a?'<button class="danger flat" id="forgetUser">登録を外す</button>':'')+'</div>');
  if($('plan'))$('plan').value=a?.plan||(list.length?(c==='x'?'free':'standard'):legacyPlan(c));
  $('returnUser').onclick=accountPanel;
@@ -4753,6 +4753,7 @@ function drawReports(){
  const summary=anSummary(gsc,filtered);
  const empty='<div class="anBox anBlank"><div class="anMarks">'+(gsc?rpChannels:destinations).map(mark).join('')+'</div><h2>'+(gsc?'Google検索からの流入を調べる':'どの投稿に反応があったかを比べる')+'</h2>'+guide+'</div>';
  view.innerHTML=rows.length?'<div class="anTools anFilter">'+filters+'<span>'+filtered.length+'件の記録</span><button id="rpCSV">CSV</button><button id="rpJSON">JSON</button></div>'+
+ '<p class="anNote">CSVにはアカウント名や'+(gsc?'検索プロパティ':'投稿URL')+'も含まれます。移行時は絞り込みを解除し、JSONを保存してください。</p>'+
  summary.html+'<details class="anBox anRecords"><summary>集計ごとの詳細　'+filtered.length+'件</summary><div class="rpCards">'+
  filtered.slice(0,rp.limit).map(r=>rpCard(r)).join('')+(filtered.length>rp.limit?'<button id="rpMore">さらに表示</button>':'')+'</div></details>'+
  '<details class="anBox rpGuide"><summary>取得方法'+(gsc?'':'・公開記録の書き出し')+'</summary>'+guide+'</details>':empty;
@@ -4944,8 +4945,9 @@ function saveFile(file,data){
 function backup(){saveFile('sns-blaster-'+now().slice(0,10)+'.json',{format:'workposts-backup-1',posts:items})}
 function exportQueue(){
  const ready=items.filter(p=>p.state==='ready');
- show('送信用ファイルを作る','<div class="sub">予約時の照合IDが今と一致する原稿だけが自動送信対象です。未照合・note・手動添付は手元で投稿できます。Instagramの自動投稿にはJPEG画像の公開URLが必要です。</div>'+
- ready.map((p,i)=>'<label class="check"><input type="checkbox" name="out" value="'+i+'" '+(!canAuto(p)?'disabled':'checked')+'><div>'+name(p.channel)+'<div class="sub">'+time(p.dueAt)+'</div><div class="words">'+esc(p.text)+'</div></div></label>').join('')+
+ show('送信用ファイルを作る','<div class="help alert"><strong>一覧の絞り込みにかかわらず、全媒体の予約が並びます。</strong> 書き出せる原稿はすべて選択済みです。送らない原稿のチェックを外してください。</div>'+
+ '<div class="sub">予約時と現在の照合IDが一致する原稿が対象です。未照合の原稿やnote、端末の添付がある投稿は各媒体で公開します。Instagramの自動送信にはJPEG画像の公開URLが必要です。</div>'+
+ ready.map((p,i)=>'<label class="check"><input type="checkbox" name="out" value="'+i+'" '+(!canAuto(p)?'disabled':'checked')+'><div>'+name(p.channel)+'　'+esc(effective(p)||'投稿先未設定')+'<div class="sub">'+time(p.dueAt)+'</div><div class="words">'+esc(p.text)+'</div></div></label>').join('')+
  '<div class="help alert">書き出したファイルはこの画面と同期しません。実行中の予約を止めるには送信用プログラムを停止してください。</div><button class="primary" id="down">JSONを書き出す</button>');
  $('down').onclick=attempt(()=>{const posts=[...document.querySelectorAll('input[name=out]:checked')].map(x=>ready[+x.value]).filter(canAuto).map(payload);insist(posts.length,'対象を選択してください。');saveFile('queue.json',{format:'workposts-1',posts});closeD()})
 }
@@ -4955,7 +4957,7 @@ async function importData(data){
  if(data.format==='workposts-reviewed-1')return reviewIn(data);
  if(data.format==='workposts-accounts-1')return importAccounts(data);
  if(data.format==='workposts-settings-1'){validateWorkSettings(data.settings);if(await ask('発信テーマ・除外語・口調・投稿先表示名を置き換えますか？','置き換える')){await updatePrefs(data.settings);closeD();say('発信設定を取り込みました')}return}
- if(data.format==='workposts-source-1'){insist(data.publicOK===true,'公開許可済みの抜粋だけ取り込めます。');const out=workRoute({...data.input,patterns:data.input?.patterns??{x:'auto',note:'auto'}},settings);renderProposal(out.drafts,out.held,'',{kind:'import',input:data.input});return}
+ if(data.format==='workposts-source-1'){insist(data.publicOK===true,'本人が投稿案への利用を許可した抜粋だけを取り込めます。公開には別途承認が必要です。');const out=workRoute({...data.input,patterns:data.input?.patterns??{x:'auto',note:'auto'}},settings);renderProposal(out.drafts,out.held,'',{kind:'import',input:data.input});return}
  if(data.format==='workposts-backup-1'){
   validate(data.posts);if(!await ask('現在の一覧をバックアップの'+data.posts.length+'件で置き換えます。必要なデータは保存済みですか？','置き換える'))return;
   items=data.posts
@@ -5083,7 +5085,7 @@ function reviewCleanup(){
 }
 
 $('files').onclick=()=>{
- show('データ管理','<h3>このブラウザの投稿　'+items.length+'件</h3><p class="sub">原稿・日時・公開記録を保存します。添付の原本はこのブラウザに残ります。分析データは各レポートのJSONで保存できます。</p><div class="actions"><button id="backUpAll">バックアップを保存</button><button id="import" class="primary">JSONを読み込む</button></div><div class="help">発信設定、公開用の素材、AIの下書き、アカウント照合、送信結果、バックアップを読み込めます。</div><h3>送信用プログラム</h3><p class="sub">予約一覧のJSONを送信用プログラムで開くと、宛先と本文を確認できます。実行環境の設定は同梱のCLI.mdをご覧ください。</p><button id="outButton" '+(items.some(p=>p.state==='ready')?'':'disabled')+'>予約を書き出す</button>');
+ show('データ管理','<h3>このブラウザの投稿　'+items.length+'件</h3><p class="sub">原稿・日時・公開記録のほか、出典メモや原文の一部が残ることがあります。添付の原本と「保存した素材」の一覧は復元できません。分析データは各レポートのJSONで保存します。</p><div class="actions"><button id="backUpAll">バックアップを保存</button><button id="import" class="primary">JSONを読み込む</button></div><div class="help">発信設定、投稿案の素材、AIの下書き、アカウント照合、送信結果、バックアップを読み込めます。</div><h3>送信用プログラム</h3><p class="sub">予約一覧のJSONを送信用プログラムで開くと、宛先と本文を確認できます。実行環境の設定は同梱のCLI.mdをご覧ください。</p><button id="outButton" '+(items.some(p=>p.state==='ready')?'':'disabled')+'>予約を書き出す</button>');
  $('backUpAll').onclick=backup;
  if(hasReviewTests()){
   const action=document.createElement('button');
@@ -5099,7 +5101,7 @@ $('files').onclick=()=>{
  }
  $('import').onclick=()=>$('infile').click();$('outButton').onclick=exportQueue
 };
-$('guide').onclick=()=>show('使い方','<h3>投稿</h3><p>'+(hosted?'AIが作った候補を開き、投稿先と本文を見てGo。引き受け前なら取り消せます。':'「AIから取り込む」で候補を開き、本文をコピーして公式画面で投稿します。')+'</p><h3>レポート</h3><p>公開を確認した投稿と、取得できた反応を集計します。未取得の値は「—」です。</p><details><summary>編集・設定・保存</summary><p>左で媒体、中央のタブで状態を選びます。スマホは上部のロゴから媒体を切り替えます。予約だけでは送信されません。</p><p>下書きと素材は端末保存。'+(hosted?'発信設定、AIの候補、Goを出した原稿と結果は本人用ページで同期します。':'')+'機種変更の前に「データ管理」からバックアップを保存してください。</p></details>');
+$('guide').onclick=()=>show('使い方','<h3>投稿</h3><p>'+(hosted?'AIが作った候補を開き、投稿先と本文を見てGo。引き受け前なら取り消せます。':'「AIから取り込む」で候補を開き、本文をコピーして公式画面で投稿します。')+'</p><h3>レポート</h3><p>公開を確認した投稿と、取得できた反応を集計します。未取得の値は「—」です。</p><details><summary>編集・設定・保存</summary><p>左で媒体、中央のタブで状態を選びます。スマホは上部のロゴから媒体を切り替えます。予約だけでは送信されません。</p><p>下書きと素材は端末保存。'+(hosted?'発信設定、AIの候補、Goを出した原稿と結果は本人用ページで同期します。':'')+'機種変更の前に「データ管理」で投稿を、「発信テーマ」で設定を、各レポートで分析データを別々に保存してください。</p></details>');
 $('new').onclick=()=>edit(null);$('backup').onclick=backup;$('close').onclick=closeD;$('cut').onclick=attempt(cut);
 $('allDrafts').onclick=()=>{chosen=chosen.size?new Set():new Set(visible().filter(p=>p.state==='draft').map(p=>p.id));render()};
 $('picture').onclick=()=>{show('Instagramの画像',imageFields(pic)+'<div class="actions"><button class="primary" id="attach">設定する</button></div>');$('attach').onclick=attempt(()=>{pic=readImage();$('picture').textContent=pic.imageUrl?'画像を変更':'＋ 画像を添える';closeD()})};
