@@ -200,7 +200,7 @@ PCで以前のHTMLを使っていた場合は、投稿のバックアップ、�
 
   作業中の気づきを、読んだ人がすぐ試せる形で伝える工夫を学びました。投稿ごとに表示回数や保存数を振り返る実例からヒントを得て、SNS Blasterでは表示回数と保存率を並べて比較できるようにしました。
 
-- **[梵脳さん](https://github.com/bonno-420) · [Kagoto](https://github.com/bonno-420/kagoto)**
+- **[梵脳さん](https://github.com/bonno-420)（[@bonno_420](https://x.com/bonno_420)） · [Kagoto](https://github.com/bonno-420/kagoto)**
 
   使う人が必要な情報を見つけ、次の行動を決められるかを確かめる視点を、公開前の[画面レビュー](AGENTS.md#review)に取り入れました。
 
